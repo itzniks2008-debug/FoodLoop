@@ -867,3 +867,149 @@ a:focus-visible {
         transition-duration: 0.01ms !important;
     }
 }
+
+
+/* FOODLOOP INTERACTIVE DASHBOARD FORMS */
+
+.food-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.food-form label {
+    grid-column: span 2;
+    color: var(--green-light);
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 8px;
+}
+
+.food-form input,
+.food-form select,
+.food-form textarea {
+    grid-column: span 2;
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #091f17;
+    color: var(--white);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: 0.3s;
+}
+
+.food-form input:focus,
+.food-form select:focus,
+.food-form textarea:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(54,214,138,0.1);
+}
+
+.food-form input::placeholder,
+.food-form textarea::placeholder {
+    color: #789385;
+}
+
+.food-form textarea {
+    min-height: 95px;
+    resize: vertical;
+}
+
+.food-form input[type="datetime-local"] {
+    color-scheme: dark;
+}
+
+.food-form button {
+    grid-column: span 2;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+#restaurantMessage,
+#ngoMessage {
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.countdown {
+    color: var(--green);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+#donationListings .solution-card {
+    position: relative;
+}
+
+#donationListings .btn-primary,
+#donationListings .btn-secondary,
+#panelContent .btn-primary {
+    cursor: pointer;
+    font-family: inherit;
+    border: none;
+    font-size: 12px;
+}
+
+#donationListings .btn-secondary {
+    border: 1px solid var(--border);
+}
+
+#donationListings .btn-secondary:hover {
+    border-color: var(--green);
+}
+
+#panelContent .stats-grid {
+    margin-bottom: 20px;
+}
+
+#panelContent .stat-card {
+    padding: 18px 12px;
+}
+
+#panelContent .stat-card h3 {
+    font-size: 26px;
+}
+
+#panelContent .solution-card p {
+    min-height: auto;
+    line-height: 2;
+}
+
+#panelContent .btn-primary {
+    margin-top: 12px;
+}
+
+#panelContent button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* MOBILE DASHBOARD FORMS */
+
+@media (max-width: 480px) {
+    .app-panel {
+        padding: 16px;
+    }
+
+    .food-form {
+        grid-template-columns: 1fr;
+    }
+
+    .food-form label,
+    .food-form input,
+    .food-form select,
+    .food-form textarea,
+    .food-form button {
+        grid-column: span 1;
+    }
+
+    .panel-header h3 {
+        font-size: 18px;
+    }
+}
