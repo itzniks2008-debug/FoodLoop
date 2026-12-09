@@ -776,3 +776,283 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 setInterval(updateCountdowns, 1000);
+
+
+/* =========================================
+   FOODLOOP 2.0 - SUSTAINABILITY MODULES
+   PART 1: MODULE NAVIGATION + WASTE REPORTS
+========================================= */
+
+const SUSTAINABILITY_STORAGE_KEY = "foodloop_sustainability_v1";
+
+const defaultWasteReports = [
+    {
+        id: "WR1001",
+        category: "Plastic Waste",
+        location: "College Campus",
+        description: "Plastic bottles near the main entrance",
+        status: "Pending"
+    },
+    {
+        id: "WR1002",
+        category: "Food Waste",
+        location: "Community Garden",
+        description: "Uncollected food waste",
+        status: "Assigned"
+    }
+];
+
+function loadSustainabilityData() {
+    try {
+        const saved = localStorage.getItem(SUSTAINABILITY_STORAGE_KEY);
+        return saved ? JSON.parse(saved) : {
+            wasteReports: defaultWasteReports
+        };
+    } catch (error) {
+        console.warn("Sustainability data could not be loaded:", error);
+        return { wasteReports: defaultWasteReports };
+    }
+}
+
+let sustainabilityData = loadSustainabilityData();
+
+function saveSustainabilityData() {
+    localStorage.setItem(
+        SUSTAINABILITY_STORAGE_KEY,
+        JSON.stringify(sustainabilityData)
+    );
+}
+
+/* OPEN AND CLOSE SUSTAINABILITY MODULES */
+
+const sustainabilityPanel = document.getElementById(
+    "sustainabilityPanel"
+);
+
+const sustainabilityPanelTitle = document.getElementById(
+    "sustainabilityPanelTitle"
+);
+
+const sustainabilityPanelContent = document.getElementById(
+    "sustainabilityPanelContent"
+);
+
+document.querySelectorAll(".sustainability-card").forEach(card => {
+    card.addEventListener("click", () => {
+        openSustainabilityModule(card.dataset.module);
+    });
+});
+
+function openSustainabilityModule(moduleName) {
+    if (!sustainabilityPanel || !sustainabilityPanelContent) return;
+
+    sustainabilityPanel.hidden = false;
+
+    sustainabilityPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+    if (moduleName === "waste") {
+        sustainabilityPanelTitle.textContent = "♻️ Waste Management";
+        renderWasteModule();
+    } else if (moduleName === "resources") {
+        sustainabilityPanelTitle.textContent = "💧 Resource Monitoring";
+        sustainabilityPanelContent.innerHTML =
+            "<p>Resource Monitoring will be built in Part 2.</p>";
+    } else if (moduleName === "challenges") {
+        sustainabilityPanelTitle.textContent = "🏆 Eco Challenges";
+        sustainabilityPanelContent.innerHTML =
+            "<p>Eco Challenges will be built in Part 3.</p>";
+    } else if (moduleName === "latveria") {
+        sustainabilityPanelTitle.textContent = "🌍 Latveria Control Centre";
+        sustainabilityPanelContent.innerHTML =
+            "<p>Latveria Control Centre will be built in Part 4.</p>";
+    }
+}
+
+const closeSustainabilityPanel = document.getElementById(
+    "closeSustainabilityPanel"
+);
+
+if (closeSustainabilityPanel) {
+    closeSustainabilityPanel.addEventListener("click", () => {
+        sustainabilityPanel.hidden = true;
+    });
+}
+
+/* WASTE REPORTING DASHBOARD */
+
+function renderWasteModule() {
+    const reports = sustainabilityData.wasteReports;
+
+    const pending = reports.filter(r => r.status === "Pending").length;
+    const assigned = reports.filter(r => r.status === "Assigned").length;
+    const completed = reports.filter(r => r.status === "Completed").length;
+
+    sustainabilityPanelContent.innerHTML = `
+        <div class="stats-grid">
+
+            <div class="stat-card">
+                <h3>${pending}</h3>
+                <p>Pending</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>${assigned}</h3>
+                <p>Assigned</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>${completed}</h3>
+                <p>Completed</p>
+            </div>
+
+        </div>
+
+        <h3 style="color:#8cf0b9;margin:25px 0 15px">
+            + Report New Waste
+        </h3>
+
+        <form id="wasteReportForm" class="food-form">
+
+            <label>Waste Category</label>
+            <select name="category" required>
+                <option value="Plastic Waste">Plastic Waste</option>
+                <option value="Food Waste">Food Waste</option>
+                <option value="Paper Waste">Paper Waste</option>
+                <option value="Electronic Waste">Electronic Waste</option>
+                <option value="Other Waste">Other Waste</option>
+            </select>
+
+            <label>Location</label>
+            <input name="location"
+                maxlength="150"
+                required
+                placeholder="Enter waste location">
+
+            <label>Description</label>
+            <textarea name="description"
+                maxlength="300"
+                required
+                placeholder="Describe the waste issue"></textarea>
+
+            <button type="submit" class="btn-primary">
+                Submit Waste Report →
+            </button>
+
+        </form>
+
+        <div id="wasteReportMessage" aria-live="polite"></div>
+
+        <h3 style="color:#8cf0b9;margin:30px 0 15px">
+            Waste Collection Tracking
+        </h3>
+
+        <div id="wasteReportList">
+            ${reports.length ? reports.map(report => `
+                <article class="solution-card"
+                    style="margin-bottom:15px">
+
+                    <span class="solution-number">
+                        ${escapeHTML(report.status.toUpperCase())}
+                    </span>
+
+                    <h3>${escapeHTML(report.category)}</h3>
+
+                    <p>
+                        Report ID: ${escapeHTML(report.id)}<br>
+                        Location: ${escapeHTML(report.location)}<br>
+                        Description: ${escapeHTML(report.description)}
+                    </p>
+
+                    <p style="color:#8cf0b9;margin-top:10px">
+                        Status: <strong>${escapeHTML(report.status)}</strong>
+                    </p>
+
+                    ${report.status === "Pending" ? `
+                        <button class="btn-primary"
+                            data-waste-action="assign"
+                            data-waste-id="${escapeHTML(report.id)}">
+                            Assign Collection →
+                        </button>
+                    ` : ""}
+
+                    ${report.status === "Assigned" ? `
+                        <button class="btn-primary"
+                            data-waste-action="complete"
+                            data-waste-id="${escapeHTML(report.id)}">
+                            Mark Collection Completed →
+                        </button>
+                    ` : ""}
+
+                    ${report.status === "Completed" ? `
+                        <span style="color:#36d68a">
+                            ✓ Collection completed
+                        </span>
+                    ` : ""}
+
+                </article>
+            `).join("") : "<p>No waste reports yet.</p>"}
+        </div>
+    `;
+}
+
+/* SUBMIT A WASTE REPORT */
+
+document.addEventListener("submit", event => {
+    if (event.target.id !== "wasteReportForm") return;
+
+    event.preventDefault();
+
+    const formData = new FormData(event.target);
+
+    const category = formData.get("category");
+    const location = formData.get("location").trim();
+    const description = formData.get("description").trim();
+
+    if (!location || !description) {
+        alert("Please fill in all waste report details.");
+        return;
+    }
+
+    const newReport = {
+        id: "WR" + Date.now(),
+        category,
+        location,
+        description,
+        status: "Pending"
+    };
+
+    sustainabilityData.wasteReports.unshift(newReport);
+
+    saveSustainabilityData();
+    renderWasteModule();
+});
+
+/* UPDATE WASTE COLLECTION STATUS */
+
+document.addEventListener("click", event => {
+    const button = event.target.closest("[data-waste-action]");
+    if (!button) return;
+
+    const reportId = button.dataset.wasteId;
+    const action = button.dataset.wasteAction;
+
+    const report = sustainabilityData.wasteReports.find(
+        item => item.id === reportId
+    );
+
+    if (!report) return;
+
+    if (action === "assign" && report.status === "Pending") {
+        report.status = "Assigned";
+    } else if (action === "complete" && report.status === "Assigned") {
+        report.status = "Completed";
+    } else {
+        return;
+    }
+
+    saveSustainabilityData();
+    renderWasteModule();
+});
