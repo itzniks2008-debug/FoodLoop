@@ -1,1 +1,642 @@
 
+/* ==========================================
+   FOODLOOP - INTELLIGENT FOOD RESCUE NETWORK
+   Frontend Hackathon Demonstration
+========================================== */
+
+const STORAGE_KEY = "foodloop_donations_v1";
+
+const demoNGOs = [
+    {
+        id: "ngo1",
+        name: "Hope Foundation",
+        location: "Pune",
+        distance: 2,
+        capacity: 40,
+        needs: ["meals", "vegetarian", "rice", "bread"]
+    },
+    {
+        id: "ngo2",
+        name: "Helping Hands NGO",
+        location: "Pune",
+        distance: 4,
+        capacity: 60,
+        needs: ["meals", "vegetarian", "snacks"]
+    },
+    {
+        id: "ngo3",
+        name: "Care & Share Trust",
+        location: "Pune",
+        distance: 6,
+        capacity: 25,
+        needs: ["meals", "bread", "snacks"]
+    }
+];
+
+const sampleDonations = [
+    {
+        id: "FL1001",
+        restaurant: "Green Bowl Cafe",
+        food: "Vegetarian Meals",
+        category: "vegetarian",
+        quantity: 30,
+        location: "Pune",
+        deadline: Date.now() + 2 * 60 * 60 * 1000,
+        status: "available",
+        ngo: "",
+        volunteer: "Pending",
+        demo: true
+    },
+    {
+        id: "FL1002",
+        restaurant: "Fresh Bites Restaurant",
+        food: "Rice & Curry",
+        category: "rice",
+        quantity: 20,
+        location: "Pune",
+        deadline: Date.now() + 90 * 60 * 1000,
+        status: "available",
+        ngo: "",
+        volunteer: "Pending",
+        demo: true
+    },
+    {
+        id: "FL1003",
+        restaurant: "Daily Bread Bakery",
+        food: "Fresh Bread Packets",
+        category: "bread",
+        quantity: 15,
+        location: "Pune",
+        deadline: Date.now() + 3 * 60 * 60 * 1000,
+        status: "available",
+        ngo: "",
+        volunteer: "Pending",
+        demo: true
+    }
+];
+
+function loadDonations() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : sampleDonations;
+    } catch (error) {
+        console.warn("Could not load saved donations:", error);
+        return sampleDonations;
+    }
+}
+
+let donations = loadDonations();
+
+function saveDonations() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(donations));
+    } catch (error) {
+        alert("Unable to save data in this browser.");
+    }
+}
+
+/* SAFE DISPLAY HELPERS */
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+function formatTime(deadline) {
+    const remaining = Math.max(0, deadline - Date.now());
+
+    const hours = Math.floor(remaining / 3600000);
+    const minutes = Math.floor((remaining % 3600000) / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+
+    return `${hours}h ${minutes}m ${seconds}s`;
+}
+
+function isUrgent(donation) {
+    return donation.deadline - Date.now() < 60 * 60 * 1000;
+}
+
+/* SMARTMATCH ENGINE
+   Rule-based matching simulation.
+   Scores distance, quantity, NGO needs and urgency.
+*/
+
+function smartMatch(donation) {
+    return demoNGOs
+        .map(ngo => {
+            const distanceScore = Math.max(0, 100 - ngo.distance * 10);
+
+            const quantityScore =
+                donation.quantity <= ngo.capacity
+                    ? 100
+                    : Math.max(
+                        0,
+                        100 - ((donation.quantity - ngo.capacity) / donation.quantity) * 100
+                    );
+
+            const needScore = ngo.needs.includes(donation.category) ? 100 : 35;
+
+            const urgencyScore = isUrgent(donation) ? 100 : 70;
+
+            const score = Math.round(
+                distanceScore * 0.30 +
+                quantityScore * 0.25 +
+                needScore * 0.30 +
+                urgencyScore * 0.15
+            );
+
+            return {
+                ...ngo,
+                score
+            };
+        })
+        .filter(ngo => ngo.capacity > 0)
+        .sort((a, b) => b.score - a.score);
+}
+
+/* SMARTSPLIT ENGINE
+   Allocates a donation across available NGO capacity.
+*/
+
+function smartSplit(donation) {
+    let remaining = donation.quantity;
+
+    const matches = smartMatch(donation);
+    const allocations = [];
+
+    matches.forEach(ngo => {
+        if (remaining <= 0) return;
+
+        const amount = Math.min(remaining, ngo.capacity);
+
+        if (amount > 0) {
+            allocations.push({
+                ngo: ngo.name,
+                quantity: amount
+            });
+
+            remaining -= amount;
+        }
+    });
+
+    return {
+        allocations,
+        unallocated: remaining
+    };
+}
+
+/* IMPACT DASHBOARD */
+
+function updateImpact() {
+    const completed = donations.filter(
+        item => item.status === "delivered"
+    );
+
+    const meals = completed.reduce(
+        (total, item) => total + Number(item.quantity), 0
+    );
+
+    const partners = new Set(
+        donations.map(item => item.restaurant)
+    ).size;
+
+    const kgSaved = (meals * 0.45).toFixed(1);
+
+    animateCounter("mealsCount", meals);
+    animateCounter("donationsCount", completed.length);
+    animateCounter("partnersCount", partners);
+    animateCounter("wasteCount", kgSaved);
+}
+
+function animateCounter(id, target) {
+    const element = document.getElementById(id);
+    if (!element) return;
+
+    const end = Number(target);
+    element.textContent = end.toLocaleString("en-IN");
+}
+
+/* MOBILE NAVIGATION */
+
+const menuToggle = document.getElementById("menuToggle");
+const navLinks = document.getElementById("navLinks");
+
+if (menuToggle && navLinks) {
+    menuToggle.addEventListener("click", () => {
+        const isOpen = navLinks.classList.toggle("show");
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    navLinks.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", () => {
+            navLinks.classList.remove("show");
+            menuToggle.setAttribute("aria-expanded", "false");
+        });
+    });
+}
+
+/* ROLE DASHBOARDS */
+
+const appPanel = document.getElementById("appPanel");
+const panelContent = document.getElementById("panelContent");
+const panelTitle = document.getElementById("panelTitle");
+const closePanel = document.getElementById("closePanel");
+
+function openPanel(role) {
+    if (!appPanel || !panelContent) return;
+
+    appPanel.hidden = false;
+    appPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+    if (role === "restaurant") {
+        panelTitle.textContent = "🏪 Restaurant Portal";
+        showRestaurantDashboard();
+    }
+
+    if (role === "ngo") {
+        panelTitle.textContent = "🤝 NGO Rescue Portal";
+        showNGODashboard();
+    }
+
+    if (role === "volunteer") {
+        panelTitle.textContent = "🚴 Volunteer Portal";
+        showVolunteerDashboard();
+    }
+}
+
+document.querySelectorAll(".role-card").forEach(card => {
+    card.addEventListener("click", () => {
+        openPanel(card.dataset.role);
+    });
+});
+
+if (closePanel) {
+    closePanel.addEventListener("click", () => {
+        appPanel.hidden = true;
+    });
+}
+
+/* RESTAURANT DASHBOARD */
+
+function showRestaurantDashboard() {
+    const total = donations.length;
+    const available = donations.filter(
+        item => item.status === "available"
+    ).length;
+
+    panelContent.innerHTML = `
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>${total}</h3>
+                <p>Total Donations</p>
+            </div>
+            <div class="stat-card">
+                <h3>${available}</h3>
+                <p>Available Donations</p>
+            </div>
+        </div>
+
+        <h3 style="margin:25px 0 15px;color:#8cf0b9">
+            + Publish Surplus Food
+        </h3>
+
+        <form id="donationForm" class="food-form">
+
+            <label>Restaurant Name</label>
+            <input name="restaurant" required maxlength="60"
+                placeholder="Enter restaurant name">
+
+            <label>Food Name</label>
+            <input name="food" required maxlength="60"
+                placeholder="Example: Vegetarian Meal Packets">
+
+            <label>Food Category</label>
+            <select name="category" required>
+                <option value="vegetarian">Vegetarian</option>
+                <option value="rice">Rice & Meals</option>
+                <option value="bread">Bread & Bakery</option>
+                <option value="snacks">Snacks</option>
+                <option value="meals">Other Meals</option>
+            </select>
+
+            <label>Quantity (Meal Packets)</label>
+            <input name="quantity" type="number"
+                min="1" max="10000" required placeholder="Example: 50">
+
+            <label>Restaurant Location</label>
+            <input name="location" required maxlength="60"
+                placeholder="Example: Pune">
+
+            <label>Collection Deadline</label>
+            <input name="deadline" type="datetime-local" required>
+
+            <label>Food Safety Information</label>
+            <textarea name="safety" required maxlength="300"
+                placeholder="Preparation time, storage conditions and allergen details"></textarea>
+
+            <button class="btn-primary" type="submit">
+                Publish Food Donation →
+            </button>
+
+        </form>
+
+        <div id="restaurantMessage" aria-live="polite"></div>
+    `;
+}
+
+/* NGO DASHBOARD */
+
+function showNGODashboard() {
+    const available = donations
+        .filter(item => item.status === "available")
+        .sort((a, b) => a.deadline - b.deadline);
+
+    panelContent.innerHTML = `
+        <h3 style="margin-bottom:15px;color:#8cf0b9">
+            Available Food Donations
+        </h3>
+
+        <p style="color:#a1b9aa;margin-bottom:20px">
+            SmartMatch ranks NGOs using demo distance,
+            capacity, food requirements and urgency data.
+        </p>
+
+        <div id="donationListings">
+            ${available.length ? available.map(item => {
+                const matches = smartMatch(item);
+                const best = matches[0];
+
+                return `
+                    <article class="solution-card" style="margin-bottom:15px">
+                        <span class="solution-number">
+                            ${isUrgent(item) ? "URGENT" : "AVAILABLE"}
+                        </span>
+
+                        <h3>${escapeHTML(item.food)}</h3>
+
+                        <p>
+                            Restaurant: ${escapeHTML(item.restaurant)}<br>
+                            Quantity: ${item.quantity} packets<br>
+                            Location: ${escapeHTML(item.location)}<br>
+                            RescueClock: <strong class="countdown"
+                                data-deadline="${item.deadline}">
+                                ${formatTime(item.deadline)}
+                            </strong>
+                        </p>
+
+                        <div style="margin:15px 0;color:#8cf0b9">
+                            🧠 Best SmartMatch: ${escapeHTML(best.name)}
+                            (${best.score}% compatibility)
+                        </div>
+
+                        <button class="btn-primary"
+                            data-action="claim"
+                            data-id="${item.id}">
+                            Request Donation →
+                        </button>
+
+                        <button class="btn-secondary"
+                            style="margin-top:10px"
+                            data-action="split"
+                            data-id="${item.id}">
+                            View SmartSplit
+                        </button>
+                    </article>
+                `;
+            }).join("") : "<p>No available donations right now.</p>"}
+        </div>
+
+        <div id="ngoMessage" aria-live="polite"></div>
+    `;
+}
+
+/* VOLUNTEER DASHBOARD */
+
+function showVolunteerDashboard() {
+    const assigned = donations.filter(
+        item => item.status === "claimed" ||
+                item.status === "picked" ||
+                item.status === "delivered"
+    );
+
+    panelContent.innerHTML = `
+        <h3 style="color:#8cf0b9;margin-bottom:15px">
+            Rescue Delivery Center
+        </h3>
+
+        <p style="color:#a1b9aa;margin-bottom:20px">
+            Demonstration workflow for pickup and delivery verification.
+        </p>
+
+        ${assigned.length ? assigned.map(item => `
+            <article class="solution-card" style="margin-bottom:15px">
+
+                <h3>${escapeHTML(item.food)}</h3>
+
+                <p>
+                    Donation ID: ${item.id}<br>
+                    Restaurant: ${escapeHTML(item.restaurant)}<br>
+                    NGO: ${escapeHTML(item.ngo || "Not assigned")}<br>
+                    Quantity: ${item.quantity} packets<br>
+                    Status: <strong>${item.status.toUpperCase()}</strong>
+                </p>
+
+                ${item.status === "claimed" ? `
+                    <button class="btn-primary"
+                        data-action="pickup"
+                        data-id="${item.id}">
+                        Confirm Pickup →
+                    </button>
+                ` : ""}
+
+                ${item.status === "picked" ? `
+                    <button class="btn-primary"
+                        data-action="deliver"
+                        data-id="${item.id}">
+                        Confirm Delivery →
+                    </button>
+                ` : ""}
+
+                ${item.status === "delivered" ? `
+                    <span style="color:#36d68a">
+                        ✓ Rescue Successfully Completed
+                    </span>
+                ` : ""}
+
+            </article>
+        `).join("") : "<p>No assigned deliveries yet. Ask an NGO to claim a donation first.</p>"}
+    `;
+}
+
+/* EVENT HANDLING */
+
+document.addEventListener("submit", event => {
+    if (event.target.id !== "donationForm") return;
+
+    event.preventDefault();
+
+    const form = event.target;
+    const data = new FormData(form);
+
+    const restaurant = data.get("restaurant").trim();
+    const food = data.get("food").trim();
+    const category = data.get("category");
+    const quantity = Number(data.get("quantity"));
+    const location = data.get("location").trim();
+    const deadline = new Date(data.get("deadline")).getTime();
+    const safety = data.get("safety").trim();
+
+    if (!restaurant || !food || !location || !safety ||
+        !Number.isInteger(quantity) || quantity < 1 ||
+        !Number.isFinite(deadline) || deadline <= Date.now()) {
+        alert("Please check all details and enter a future collection deadline.");
+        return;
+    }
+
+    const donation = {
+        id: "FL" + Date.now(),
+        restaurant,
+        food,
+        category,
+        quantity,
+        location,
+        deadline,
+        safety,
+        status: "available",
+        ngo: "",
+        volunteer: "Pending",
+        demo: false
+    };
+
+    donations.unshift(donation);
+    saveDonations();
+    updateImpact();
+
+    const message = document.getElementById("restaurantMessage");
+
+    if (message) {
+        message.innerHTML = `
+            <p style="color:#36d68a;margin-top:20px">
+                ✓ Donation successfully published!
+                Donation ID: ${donation.id}
+            </p>
+        `;
+    }
+
+    form.reset();
+});
+
+/* CLAIM, SPLIT, PICKUP AND DELIVERY */
+
+document.addEventListener("click", event => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const id = button.dataset.id;
+    const action = button.dataset.action;
+
+    const donation = donations.find(item => item.id === id);
+    if (!donation) return;
+
+    if (action === "claim") {
+        if (donation.status !== "available") {
+            alert("This donation is no longer available.");
+            return;
+        }
+
+        const bestMatch = smartMatch(donation)[0];
+
+        if (!bestMatch) {
+            alert("No suitable NGO is currently available.");
+            return;
+        }
+
+        donation.status = "claimed";
+        donation.ngo = bestMatch.name;
+
+        saveDonations();
+        updateImpact();
+        showNGODashboard();
+
+        const message = document.getElementById("ngoMessage");
+
+        if (message) {
+            message.innerHTML = `
+                <p style="color:#36d68a;margin-top:15px">
+                    ✓ Donation requested by ${escapeHTML(bestMatch.name)}!
+                    A volunteer can now coordinate pickup.
+                </p>
+            `;
+        }
+    }
+
+    if (action === "split") {
+        const result = smartSplit(donation);
+
+        const details = result.allocations
+            .map(item => `${item.ngo}: ${item.quantity} packets`)
+            .join("\n");
+
+        alert(
+            `SMARTSPLIT ALLOCATION\n\n${details}\n\n` +
+            `Unallocated: ${result.unallocated} packets\n\n` +
+            `This is a proposed allocation simulation.`
+        );
+    }
+
+    if (action === "pickup") {
+        if (donation.status !== "claimed") return;
+
+        donation.status = "picked";
+        donation.volunteer = "Pickup confirmed";
+
+        saveDonations();
+        showVolunteerDashboard();
+
+        alert("Pickup successfully confirmed!");
+    }
+
+    if (action === "deliver") {
+        if (donation.status !== "picked") return;
+
+        donation.status = "delivered";
+        donation.volunteer = "Delivery completed";
+
+        saveDonations();
+        updateImpact();
+        showVolunteerDashboard();
+
+        alert("🎉 Food rescue successfully completed!");
+    }
+});
+
+/* RESCUECLOCK LIVE COUNTDOWN */
+
+function updateCountdowns() {
+    document.querySelectorAll(".countdown").forEach(element => {
+        const deadline = Number(element.dataset.deadline);
+        element.textContent = formatTime(deadline);
+
+        if (deadline <= Date.now()) {
+            element.textContent = "Deadline reached";
+            element.style.color = "#ff8b8b";
+        }
+    });
+}
+
+/* INITIALIZE */
+
+document.addEventListener("DOMContentLoaded", () => {
+    updateImpact();
+    updateCountdowns();
+});
+
+setInterval(updateCountdowns, 1000);
