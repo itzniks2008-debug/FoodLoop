@@ -771,24 +771,27 @@ const defaultWasteReports = [
 ];
 
 function loadSustainabilityData() {
+    const defaults = {
+        wasteReports: defaultWasteReports,
+        resourceEntries: [],
+        challenges: [],
+        challengeCompletions: [],
+        resourceCorrections: []
+    };
+
     try {
-        const saved = localStorage.getItem(SUSTAINABILITY_STORAGE_KEY);
-        return saved ? JSON.parse(saved) : {
-            wasteReports: defaultWasteReports
-        };
+        const saved = JSON.parse(
+            localStorage.getItem(SUSTAINABILITY_STORAGE_KEY)
+        );
+
+        return saved && typeof saved === "object"
+            ? { ...defaults, ...saved }
+            : defaults;
+
     } catch (error) {
         console.warn("Sustainability data could not be loaded:", error);
-        return { wasteReports: defaultWasteReports };
+        return defaults;
     }
-}
-
-let sustainabilityData = loadSustainabilityData();
-
-function saveSustainabilityData() {
-    localStorage.setItem(
-        SUSTAINABILITY_STORAGE_KEY,
-        JSON.stringify(sustainabilityData)
-    );
 }
 
 /* OPEN AND CLOSE SUSTAINABILITY MODULES */
@@ -825,9 +828,8 @@ function openSustainabilityModule(moduleName) {
         sustainabilityPanelTitle.textContent = "♻️ Waste Management";
         renderWasteModule();
     } else if (moduleName === "resources") {
-        sustainabilityPanelTitle.textContent = "💧 Resource Monitoring";
-        sustainabilityPanelContent.innerHTML =
-            "<p>Resource Monitoring will be built in Part 2.</p>";
+    sustainabilityPanelTitle.textContent = "💧 Resource Monitoring";
+    renderResourceModule();
     } else if (moduleName === "challenges") {
         sustainabilityPanelTitle.textContent = "🏆 Eco Challenges";
         sustainabilityPanelContent.innerHTML =
@@ -1023,4 +1025,319 @@ document.addEventListener("click", event => {
 
     saveSustainabilityData();
     renderWasteModule();
+});
+
+/* ==========================================
+   FOODLOOP 2.0 - RESOURCE MONITORING
+   Water and Electricity Consumption Tracker
+========================================== */
+
+function getCurrentMonthKey() {
+    const now = new Date();
+
+    return `${now.getFullYear()}-${String(
+        now.getMonth() + 1
+    ).padStart(2, "0")}`;
+}
+
+function getMonthLabel(monthKey) {
+    const [year, month] = monthKey.split("-");
+
+    return new Date(Number(year), Number(month) - 1)
+        .toLocaleDateString("en-IN", {
+            month: "short",
+            year: "2-digit"
+        });
+}
+
+function getLastSixMonths() {
+    const months = [];
+    const now = new Date();
+
+    for (let i = 5; i >= 0; i--) {
+        const date = new Date(
+            now.getFullYear(),
+            now.getMonth() - i,
+            1
+        );
+
+        months.push(
+            `${date.getFullYear()}-${String(
+                date.getMonth() + 1
+            ).padStart(2, "0")}`
+        );
+    }
+
+    return months;
+}
+
+function getResourceTotal(type, entries) {
+    return entries
+        .filter(entry => entry.type === type)
+        .reduce((total, entry) => total + Number(entry.amount), 0);
+}
+
+function renderResourceChart(type, title, unit) {
+    const months = getLastSixMonths();
+
+    const values = months.map(month => {
+        return sustainabilityData.resourceEntries
+            .filter(entry =>
+                entry.type === type &&
+                entry.date.startsWith(month)
+            )
+            .reduce(
+                (total, entry) => total + Number(entry.amount),
+                0
+            );
+    });
+
+    const maximum = Math.max(...values, 1);
+
+    return `
+        <div class="resource-chart">
+            <h3>${title}</h3>
+
+            <div class="resource-bars">
+                ${months.map((month, index) => {
+                    const value = values[index];
+
+                    const height = value > 0
+                        ? Math.max(5, (value / maximum) * 100)
+                        : 2;
+
+                    return `
+                        <div class="resource-bar-column">
+
+                            <strong>${value.toLocaleString("en-IN")}</strong>
+
+                            <div class="resource-bar-track">
+                                <div class="resource-bar"
+                                    style="height:${height}%">
+                                </div>
+                            </div>
+
+                            <small>${getMonthLabel(month)}</small>
+
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+
+            <p class="resource-unit">
+                Monthly consumption (${unit})
+            </p>
+        </div>
+    `;
+}
+
+function renderResourceModule() {
+    const entries = sustainabilityData.resourceEntries || [];
+
+    const currentMonth = getCurrentMonthKey();
+
+    const monthlyEntries = entries.filter(
+        entry => entry.date.startsWith(currentMonth)
+    );
+
+    const waterTotal = getResourceTotal("water", entries);
+    const electricityTotal = getResourceTotal("electricity", entries);
+
+    const monthlyWater = getResourceTotal("water", monthlyEntries);
+    const monthlyElectricity = getResourceTotal(
+        "electricity",
+        monthlyEntries
+    );
+
+    const sortedEntries = [...entries].sort(
+        (a, b) => b.createdAt - a.createdAt
+    );
+
+    sustainabilityPanelContent.innerHTML = `
+
+        <div class="resource-intro">
+            <span>🌱 RESOURCE INTELLIGENCE</span>
+            <p>
+                Record and monitor water and electricity consumption.
+                All figures are demonstration records stored in this browser.
+            </p>
+        </div>
+
+        <div class="resource-summary-grid">
+
+            <article class="resource-stat">
+                <span>💧</span>
+                <p>Total Water Recorded</p>
+                <h3>${waterTotal.toLocaleString("en-IN")} L</h3>
+            </article>
+
+            <article class="resource-stat">
+                <span>⚡</span>
+                <p>Total Electricity Recorded</p>
+                <h3>${electricityTotal.toLocaleString("en-IN")} kWh</h3>
+            </article>
+
+            <article class="resource-stat">
+                <span>💧</span>
+                <p>This Month's Water</p>
+                <h3>${monthlyWater.toLocaleString("en-IN")} L</h3>
+            </article>
+
+            <article class="resource-stat">
+                <span>⚡</span>
+                <p>This Month's Electricity</p>
+                <h3>${monthlyElectricity.toLocaleString("en-IN")} kWh</h3>
+            </article>
+
+        </div>
+
+        <h3 class="resource-section-title">
+            + Record Resource Consumption
+        </h3>
+
+        <form id="resourceForm" class="food-form">
+
+            <label>Resource Type</label>
+
+            <select name="type" required>
+                <option value="water">💧 Water Consumption</option>
+                <option value="electricity">⚡ Electricity Consumption</option>
+            </select>
+
+            <label>Consumption Amount</label>
+
+            <input name="amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                placeholder="Enter consumption amount">
+
+            <label>Consumption Date</label>
+
+            <input name="date"
+                type="date"
+                max="${new Date().toISOString().slice(0, 10)}"
+                value="${new Date().toISOString().slice(0, 10)}"
+                required>
+
+            <label>Building / Location</label>
+
+            <input name="location"
+                maxlength="100"
+                required
+                placeholder="Example: Main Building">
+
+            <button type="submit" class="btn-primary">
+                Save Resource Record →
+            </button>
+
+        </form>
+
+        <div id="resourceMessage" aria-live="polite"></div>
+
+        <h3 class="resource-section-title">
+            📊 Consumption Analytics
+        </h3>
+
+        <div class="resource-chart-grid">
+
+            ${renderResourceChart(
+                "water",
+                "💧 Water Consumption",
+                "Litres"
+            )}
+
+            ${renderResourceChart(
+                "electricity",
+                "⚡ Electricity Consumption",
+                "kWh"
+            )}
+
+        </div>
+
+        <h3 class="resource-section-title">
+            Recent Consumption Records
+        </h3>
+
+        <div class="resource-records">
+
+            ${sortedEntries.length ? sortedEntries.slice(0, 10).map(entry => `
+                <article class="resource-record">
+
+                    <div>
+                        <strong>
+                            ${entry.type === "water"
+                                ? "💧 Water"
+                                : "⚡ Electricity"}
+                        </strong>
+
+                        <p>${escapeHTML(entry.location)}</p>
+
+                        <small>${escapeHTML(entry.date)}</small>
+                    </div>
+
+                    <strong class="resource-record-value">
+                        ${Number(entry.amount).toLocaleString("en-IN")}
+                        ${entry.type === "water" ? "L" : "kWh"}
+                    </strong>
+
+                </article>
+            `).join("") : `
+                <p class="resource-empty">
+                    No resource records yet. Add your first record above.
+                </p>
+            `}
+
+        </div>
+
+        <p class="resource-disclaimer">
+            *Demo analytics. Consumption values are manually entered
+            and are not connected to live meters.
+        </p>
+    `;
+}
+
+/* SAVE RESOURCE CONSUMPTION */
+
+document.addEventListener("submit", event => {
+    if (event.target.id !== "resourceForm") return;
+
+    event.preventDefault();
+
+    const formData = new FormData(event.target);
+
+    const type = formData.get("type");
+    const amount = Number(formData.get("amount"));
+    const date = formData.get("date");
+    const location = formData.get("location").trim();
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (
+        !["water", "electricity"].includes(type) ||
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        !date ||
+        date > today ||
+        !location
+    ) {
+        alert("Please enter valid resource consumption details.");
+        return;
+    }
+
+    const entry = {
+        id: "RES" + Date.now(),
+        type,
+        amount,
+        date,
+        location,
+        createdAt: Date.now()
+    };
+
+    sustainabilityData.resourceEntries.push(entry);
+
+    saveSustainabilityData();
+
+    renderResourceModule();
 });
