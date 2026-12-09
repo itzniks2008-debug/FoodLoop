@@ -502,6 +502,93 @@ function showVolunteerDashboard() {
     `;
 }
 
+
+function showVolunteerDashboard() {
+    const assigned = donations.filter(
+        item => item.status === "claimed" ||
+                item.status === "picked" ||
+                item.status === "delivered"
+    );
+
+    panelContent.innerHTML = `
+        <h3 style="color:#8cf0b9;margin-bottom:15px">
+            Rescue Delivery Center
+        </h3>
+
+        <p style="color:#a1b9aa;margin-bottom:20px">
+            Navigate from restaurant pickup to NGO delivery.
+        </p>
+
+        ${assigned.length ? assigned.map(item => {
+            const ngoAddress = getNGOAddress(item.ngo);
+
+            const routeUrl = ngoAddress
+                ? getGoogleMapsRoute(item.location, ngoAddress)
+                : "";
+
+            return `
+                <article class="solution-card" style="margin-bottom:15px">
+
+                    <h3>${escapeHTML(item.food)}</h3>
+
+                    <p>
+                        Donation ID: ${escapeHTML(item.id)}<br>
+                        Restaurant: ${escapeHTML(item.restaurant)}<br>
+                        NGO: ${escapeHTML(item.ngo || "Not assigned")}<br>
+                        Quantity: ${item.quantity} packets<br>
+                        Status: <strong>${item.status.toUpperCase()}</strong>
+                    </p>
+
+                    <div class="route-details">
+                        <div>
+                            <span>📍 PICKUP ADDRESS</span>
+                            <p>${escapeHTML(item.location)}</p>
+                        </div>
+
+                        <div>
+                            <span>🏢 DELIVERY ADDRESS</span>
+                            <p>${escapeHTML(ngoAddress || "Address unavailable")}</p>
+                        </div>
+                    </div>
+
+                    ${routeUrl ? `
+                        <a class="map-route-button"
+                           href="${escapeHTML(routeUrl)}"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                           🗺️ Open Route in Google Maps →
+                        </a>
+                    ` : ""}
+
+                    ${item.status === "claimed" ? `
+                        <button class="btn-primary"
+                            data-action="pickup"
+                            data-id="${escapeHTML(item.id)}">
+                            Confirm Pickup →
+                        </button>
+                    ` : ""}
+
+                    ${item.status === "picked" ? `
+                        <button class="btn-primary"
+                            data-action="deliver"
+                            data-id="${escapeHTML(item.id)}">
+                            Confirm Delivery →
+                        </button>
+                    ` : ""}
+
+                    ${item.status === "delivered" ? `
+                        <span style="color:#36d68a">
+                            ✓ Rescue Successfully Completed
+                        </span>
+                    ` : ""}
+
+                </article>
+            `;
+        }).join("") : "<p>No assigned deliveries yet. Ask an NGO to claim a donation first.</p>"}
+    `;
+}
+
+
 /* EVENT HANDLING */
 
 document.addEventListener("submit", event => {
