@@ -39,6 +39,27 @@ const demoNGOs = [
 ];
 
 
+/* DYNAMIC NGO DIRECTORY */
+
+const NGO_STORAGE_KEY = "foodloop_ngos_v1";
+
+function loadNGOs() {
+    try {
+        const saved = localStorage.getItem(NGO_STORAGE_KEY);
+        return saved ? JSON.parse(saved) : [...demoNGOs];
+    } catch (error) {
+        console.warn("Could not load NGOs:", error);
+        return [...demoNGOs];
+    }
+}
+
+let ngos = loadNGOs();
+
+function saveNGOs() {
+    localStorage.setItem(NGO_STORAGE_KEY, JSON.stringify(ngos));
+}
+
+
 const sampleDonations = [
     {
         id: "FL1001",
@@ -128,10 +149,12 @@ function isUrgent(donation) {
 }
 
 
+
 function getNGOAddress(ngoName) {
-    const ngo = demoNGOs.find(item => item.name === ngoName);
+    const ngo = ngos.find(item => item.name === ngoName);
     return ngo ? ngo.address : "";
 }
+
 
 function getGoogleMapsRoute(origin, destination) {
     const params = new URLSearchParams({
@@ -151,7 +174,7 @@ function getGoogleMapsRoute(origin, destination) {
 */
 
 function smartMatch(donation) {
-    return demoNGOs
+    return ngos
         .map(ngo => {
             const distanceScore = Math.max(0, 100 - ngo.distance * 10);
 
