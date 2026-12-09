@@ -403,69 +403,107 @@ function showRestaurantDashboard() {
 
 /* NGO DASHBOARD */
 
+
+let activeNGOId = "";
+
 function showNGODashboard() {
-    const available = donations
-        .filter(item => item.status === "available")
-        .sort((a, b) => a.deadline - b.deadline);
+    const available = donations.filter(
+        item => item.status === "available"
+    );
+
+    const selectedNGO = ngos.find(
+        ngo => ngo.id === activeNGOId
+    );
 
     panelContent.innerHTML = `
         <h3 style="margin-bottom:15px;color:#8cf0b9">
             Available Food Donations
         </h3>
 
-        <p style="color:#a1b9aa;margin-bottom:20px">
-            SmartMatch ranks NGOs using demo distance,
-            capacity, food requirements and urgency data.
+        <p style="color:#a1b9aa;margin-bottom:15px">
+            Select your NGO to find food that matches your requirements.
         </p>
 
-        <div id="donationListings">
-            ${available.length ? available.map(item => {
-                const matches = smartMatch(item);
-                const best = matches[0];
+        <label for="activeNGOSelect">Select Your NGO</label>
 
-                return `
-                    <article class="solution-card" style="margin-bottom:15px">
-                        <span class="solution-number">
-                            ${isUrgent(item) ? "URGENT" : "AVAILABLE"}
-                        </span>
+        <select id="activeNGOSelect" class="food-form"
+            style="width:100%;padding:12px;margin:10px 0 20px">
+            <option value="">-- Choose your NGO --</option>
 
-                        <h3>${escapeHTML(item.food)}</h3>
+            ${ngos.map(ngo => `
+                <option value="${escapeHTML(ngo.id)}"
+                    ${ngo.id === activeNGOId ? "selected" : ""}>
+                    ${escapeHTML(ngo.name)}
+                </option>
+            `).join("")}
+        </select>
 
-                        <p>
-                            Restaurant: ${escapeHTML(item.restaurant)}<br>
-                            Quantity: ${item.quantity} packets<br>
-                            Location: ${escapeHTML(item.location)}<br>
-                            RescueClock: <strong class="countdown"
-                                data-deadline="${item.deadline}">
-                                ${formatTime(item.deadline)}
-                            </strong>
-                        </p>
+        ${!selectedNGO ? `
+            <p style="color:#a1b9aa">
+                Please select your NGO to view matching food donations.
+            </p>
+        ` : `
+            <p style="color:#8cf0b9;margin-bottom:15px">
+                Your food requirements:
+                ${selectedNGO.needs.map(need => escapeHTML(need)).join(", ")}
+            </p>
 
-                        <div style="margin:15px 0;color:#8cf0b9">
-                            🧠 Best SmartMatch: ${escapeHTML(best.name)}
-                            (${best.score}% compatibility)
-                        </div>
+            <div id="donationListings">
+                ${available.length ? available.map(item => {
+                    const matches = selectedNGO.needs.includes(item.category);
 
-                        <button class="btn-primary"
-                            data-action="claim"
-                            data-id="${item.id}">
-                            Request Donation →
-                        </button>
+                    return `
+                        <article class="solution-card"
+                            style="margin-bottom:15px">
 
-                        <button class="btn-secondary"
-                            style="margin-top:10px"
-                            data-action="split"
-                            data-id="${item.id}">
-                            View SmartSplit
-                        </button>
-                    </article>
-                `;
-            }).join("") : "<p>No available donations right now.</p>"}
-        </div>
+                            <span class="solution-number">
+                                ${matches ? "MATCHING DONATION" : "OTHER DONATION"}
+                            </span>
+
+                            <h3>${escapeHTML(item.food)}</h3>
+
+                            <p>
+                                Restaurant: ${escapeHTML(item.restaurant)}<br>
+                                Quantity: ${item.quantity} packets<br>
+                                Location: ${escapeHTML(item.location)}<br>
+                                Category: ${escapeHTML(item.category)}<br>
+                                RescueClock:
+                                <strong class="countdown"
+                                    data-deadline="${item.deadline}">
+                                    ${formatTime(item.deadline)}
+                                </strong>
+                            </p>
+
+                            ${matches ? `
+                                <button class="btn-primary"
+                                    data-action="claim"
+                                    data-id="${escapeHTML(item.id)}"
+                                    data-ngo-id="${escapeHTML(selectedNGO.id)}">
+                                    Book This Food →
+                                </button>
+                            ` : `
+                                <p style="color:#a1b9aa">
+                                    This food does not match your current requirements.
+                                </p>
+                            `}
+                        </article>
+                    `;
+                }).join("") : "<p>No available donations right now.</p>"}
+            </div>
+        `}
 
         <div id="ngoMessage" aria-live="polite"></div>
     `;
 }
+
+/* UPDATE THE SELECTED NGO */
+document.addEventListener("change", event => {
+    if (event.target.id !== "activeNGOSelect") return;
+
+    activeNGOId = event.target.value;
+    showNGODashboard();
+});
+
 
 /* VOLUNTEER DASHBOARD */
 
@@ -682,11 +720,49 @@ document.addEventListener("click", event => {
     const donation = donations.find(item => item.id === id);
     if (!donation) return;
 
-    if (action === "claim") {
-        if (donation.status !== "available") {
-            alert("This donation is no longer available.");
-            return;
-        }
+    
+if (action === "claim") {
+    if (donation.status !== "available") {
+        alert("This donation is no longer available.");
+        return;
+    }
+
+    const ngoId = button.dataset.ngoId;
+
+    const selectedNGO = ngos.find(
+        ngo => ngo.id === ngoId
+    );
+
+    if (!selectedNGO) {
+        alert("Please select your NGO first.");
+        return;
+    }
+
+    if (!selectedNGO.needs.includes(donation.category)) {
+        alert("This food does not match your NGO requirements.");
+        return;
+    }
+
+    donation.status = "claimed";
+    donation.ngo = selectedNGO.name;
+    donation.ngoId = selectedNGO.id;
+
+    saveDonations();
+    updateImpact();
+    showNGODashboard();
+
+    const message = document.getElementById("ngoMessage");
+
+    if (message) {
+        message.innerHTML = `
+            <p style="color:#36d68a;margin-top:15px">
+                ✓ ${escapeHTML(donation.food)} successfully booked
+                by ${escapeHTML(selectedNGO.name)}!
+            </p>
+        `;
+    }
+}
+
 
         const bestMatch = smartMatch(donation)[0];
 
