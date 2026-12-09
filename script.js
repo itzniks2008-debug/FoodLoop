@@ -6,11 +6,13 @@
 
 const STORAGE_KEY = "foodloop_donations_v1";
 
+
 const demoNGOs = [
     {
         id: "ngo1",
         name: "Hope Foundation",
         location: "Pune",
+        address: "Deccan Gymkhana, Pune, Maharashtra, India",
         distance: 2,
         capacity: 40,
         needs: ["meals", "vegetarian", "rice", "bread"]
@@ -19,6 +21,7 @@ const demoNGOs = [
         id: "ngo2",
         name: "Helping Hands NGO",
         location: "Pune",
+        address: "Swargate, Pune, Maharashtra, India",
         distance: 4,
         capacity: 60,
         needs: ["meals", "vegetarian", "snacks"]
@@ -27,11 +30,13 @@ const demoNGOs = [
         id: "ngo3",
         name: "Care & Share Trust",
         location: "Pune",
+        address: "Kothrud, Pune, Maharashtra, India",
         distance: 6,
         capacity: 25,
         needs: ["meals", "bread", "snacks"]
     }
 ];
+
 
 const sampleDonations = [
     {
