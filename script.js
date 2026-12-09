@@ -127,6 +127,24 @@ function isUrgent(donation) {
     return donation.deadline - Date.now() < 60 * 60 * 1000;
 }
 
+
+function getNGOAddress(ngoName) {
+    const ngo = demoNGOs.find(item => item.name === ngoName);
+    return ngo ? ngo.address : "";
+}
+
+function getGoogleMapsRoute(origin, destination) {
+    const params = new URLSearchParams({
+        api: "1",
+        origin: origin,
+        destination: destination,
+        travelmode: "driving"
+    });
+
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+
 /* SMARTMATCH ENGINE
    Rule-based matching simulation.
    Scores distance, quantity, NGO needs and urgency.
