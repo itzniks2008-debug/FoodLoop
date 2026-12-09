@@ -336,9 +336,11 @@ function showRestaurantDashboard() {
             <input name="quantity" type="number"
                 min="1" max="10000" required placeholder="Example: 50">
 
-            <label>Restaurant Location</label>
-            <input name="location" required maxlength="60"
-                placeholder="Example: Pune">
+            
+            <label>Restaurant Full Address</label>
+            <input name="location" required maxlength="200"
+                placeholder="Street, area, city, PIN code">
+
 
             <label>Collection Deadline</label>
             <input name="deadline" type="datetime-local" required>
